@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Study Buddy 📚</title>
+
+<!-- ✅ PWA REQUIRED LINES (ALREADY ADDED) -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff8fb1">
+
+<link href="https://fonts.googleapis.com/css2?family=Nunito&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+
+<style>
+body{
+  margin:0;
+  font-family:Nunito,sans-serif;
+  background:#fff1f7;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+}
+body.dark{background:#1e1e2e;color:#eee}
+body.focus .hide{display:none}
+
+.app{
+  width:390px;
+  background:#fff;
+  padding:20px;
+  border-radius:25px;
+  box-shadow:0 20px 40px rgba(0,0,0,.2);
+}
+body.dark .app{background:#2a2a40}
+
+h1{
+  font-family:'Nanum Pen Script',cursive;
+  text-align:center;
+  font-size:34px;
+  color:#ff8fb1;
+}
+
+button{
+  padding:8px 14px;
+  border:none;
+  border-radius:15px;
+  background:#ff8fb1;
+  color:white;
+  cursor:pointer;
+  margin:4px;
+}
+
+.tabs{text-align:center}
+.tabs button{background:#ffd6e8;color:#333}
+
+input,textarea{
+  width:100%;
+  padding:10px;
+  border-radius:15px;
+  border:1px solid #ddd;
+  margin-top:8px;
+}
+
+ul{list-style:none;padding:0}
+li{
+  background:#fafafa;
+  margin:6px 0;
+  padding:8px 12px;
+  border-radius:12px;
+  display:flex;
+  justify-content:space-between;
+}
+
+.timer{text-align:center;font-size:20px;margin:10px}
+.center{text-align:center}
+.confetti{
+  position:fixed;
+  width:8px;height:8px;
+  animation:fall 3s linear infinite;
+}
+@keyframes fall{
+  to{transform:translateY(100vh) rotate(360deg)}
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+<h1>Study Buddy 📚</h1>
+
+<div class="center hide">
+<button onclick="toggleMode()">🌙 Dark</button>
+<button onclick="toggleFocus()">🎧 Focus</button>
+</div>
+
+<div class="tabs hide">
+<button onclick="setSubject('Math')">Math</button>
+<button onclick="setSubject('Science')">Science</button>
+<button onclick="setSubject('Other')">Other</button>
+</div>
+
+<input id="taskInput" class="hide" placeholder="Add study task">
+<button onclick="addTask()" class="hide">Add Task</button>
+
+<ul id="tasks" class="hide"></ul>
+
+<div class="timer">
+⏱ <span id="time">25:00</span><br>
+<button onclick="startPomodoro()">Start Pomodoro</button>
+<button onclick="setReminder()">⏰ Reminder</button>
+</div>
+
+<div class="center hide">
+📅 Exam in <span id="daysLeft">--</span> days<br>
+<input type="date" id="examDate">
+<button onclick="saveExamDate()">Save Exam Date</button>
+</div>
+
+<div class="center hide">
+🔥 Progress today: <span id="progress">0</span> tasks
+</div>
+
+<div class="center hide">
+<button onclick="kindMessage()">💗 I feel tired</button>
+<p id="kindText"></p>
+</div>
+
+<hr class="hide">
+
+<textarea id="reflection" class="hide" placeholder="Daily reflection..."></textarea>
+<button onclick="saveReflection()" class="hide">Save Reflection 💖</button>
+
+</div>
+
+<script>
+/* ---------- SERVICE WORKER REGISTER (ALREADY ADDED) ---------- */
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js");
+}
+
+/* TASKS */
+let subject="Math";
+let tasks=JSON.parse(localStorage.getItem("tasks")||"{}");
+let completed=Number(localStorage.getItem("done")||0);
+
+function setSubject(s){subject=s;render()}
+function addTask(){
+ if(!tasks[subject])tasks[subject]=[];
+ const v=taskInput.value.trim();
+ if(!v)return;
+ tasks[subject].push(v);
+ taskInput.value="";
+ save();render();
+}
+function render(){
+ tasksUl.innerHTML="";
+ (tasks[subject]||[]).forEach((t,i)=>{
+  const li=document.createElement("li");
+  li.innerHTML=`${t} <span onclick="done(${i})">✅</span>`;
+  tasksUl.appendChild(li);
+ });
+ progress.innerText=completed;
+}
+function done(i){
+ tasks[subject].splice(i,1);
+ completed++;
+ localStorage.setItem("done",completed);
+ confetti();
+ save();render();
+}
+function save(){localStorage.setItem("tasks",JSON.stringify(tasks))}
+
+/* CONFETTI */
+function confetti(){
+ for(let i=0;i<30;i++){
+  let c=document.createElement("div");
+  c.className="confetti";
+  c.style.left=Math.random()*100+"vw";
+  c.style.background=`hsl(${Math.random()*360},80%,70%)`;
+  document.body.appendChild(c);
+  setTimeout(()=>c.remove(),3000);
+ }
+}
+
+/* POMODORO */
+let t=1500,timer;
+function startPomodoro(){
+ clearInterval(timer);
+ t=1500;
+ timer=setInterval(()=>{
+  t--;
+  time.innerText=`${Math.floor(t/60)}:${(t%60+"").padStart(2,"0")}`;
+  if(t<=0){clearInterval(timer);alert("Break time 💕")}
+ },1000);
+}
+
+/* MODES */
+function toggleMode(){document.body.classList.toggle("dark")}
+function toggleFocus(){document.body.classList.toggle("focus")}
+
+/* KIND */
+const msgs=[
+ "It’s okay to go slow 🌸",
+ "You are doing your best 💖",
+ "Small steps matter 🌱"
+];
+function kindMessage(){
+ kindText.innerText=msgs[Math.floor(Math.random()*msgs.length)];
+}
+
+/* REFLECTION */
+const rKey="reflection_"+new Date().toDateString();
+reflection.value=localStorage.getItem(rKey)||"";
+function saveReflection(){
+ localStorage.setItem(rKey,reflection.value);
+ alert("Saved 🌸");
+}
+
+/* EXAM */
+function saveExamDate(){
+ localStorage.setItem("examDate",examDate.value);
+ updateCountdown();
+}
+function updateCountdown(){
+ const d=new Date(examDate.value)-new Date();
+ daysLeft.innerText=Math.ceil(d/86400000);
+}
+if(localStorage.getItem("examDate")){
+ examDate.value=localStorage.getItem("examDate");
+ updateCountdown();
+}
+
+/* REMINDER */
+function setReminder(){
+ if(Notification.permission!=="granted")
+  Notification.requestPermission();
+ setTimeout(()=>{
+  if(Notification.permission==="granted")
+   new Notification("📚 Study Buddy",{body:"Time to study, Mahii 💖"});
+  else alert("⏰ Time to study!");
+ },30*60000);
+}
+
+/* INIT */
+const taskInput=document.getElementById("taskInput");
+const tasksUl=document.getElementById("tasks");
+const progress=document.getElementById("progress");
+render();
+</script>
+
+</body>
+</html>
